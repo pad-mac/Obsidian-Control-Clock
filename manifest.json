@@ -1,0 +1,9 @@
+{
+  "id": "control-clock",
+  "name": "Control Clock",
+  "version": "0.1.0",
+  "minAppVersion": "1.0.0",
+  "description": "Replaces the window controls in the Obsidian frame with a quiet digital clock. Hover to reveal the controls.",
+  "author": "pad-mac",
+  "isDesktopOnly": true
+}
