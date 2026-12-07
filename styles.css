@@ -39,6 +39,9 @@
   color: var(--text-muted);
   transition: opacity 140ms ease;
 }
+.occ-clock > span {
+  display: inline-block; /* so the centring transform applies */
+}
 .occ-host:hover .occ-clock {
   opacity: 0;
 }

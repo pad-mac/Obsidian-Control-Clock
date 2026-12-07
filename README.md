@@ -8,7 +8,8 @@ window controls fade back in.
 - Sized to the control area (about 74 % of its width, 60 % of its height)
 - Uses the theme's `--text-muted` colour, so it follows light and dark themes
 - Works in popout windows too
-- Settings: font weight (default 300), show seconds, 24-hour clock
+- Digits are centred on their drawn shape, measured at runtime, not on font metrics
+- Settings: size, vertical offset, font weight (default 300), show seconds, 24-hour clock
 
 Desktop only. It needs **Settings → Appearance → Window frame style → Obsidian frame**.
 With the native frame, Windows draws the buttons itself and the plugin does nothing.

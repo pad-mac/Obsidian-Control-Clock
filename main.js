@@ -5,14 +5,19 @@ const { Plugin, PluginSettingTab, Setting } = require("obsidian");
 const HOST_SELECTOR = ".titlebar-button-container.mod-right";
 const FONT = '300 100px "OCC Inter"'; // variable font: one load covers every weight
 
-// How much of the control area the clock may take.
+// How much of the control area the clock takes at size 100 %.
 const FILL_WIDTH = 0.74;
 const FILL_HEIGHT = 0.6;
+// Hard limits, whatever the size setting: never wider or taller than this.
+const MAX_WIDTH = 0.96;
+const MAX_HEIGHT = 0.9;
 
 const DEFAULTS = {
   showSeconds: true,
   use24h: true,
   weight: 300,
+  size: 100, // % of the fitted default
+  offsetY: 0, // px, manual nudge on top of the automatic centring
 };
 
 class ControlClockPlugin extends Plugin {
@@ -109,8 +114,39 @@ class ControlClockPlugin extends Plugin {
     const textW = text.getBoundingClientRect().width;
     text.textContent = saved;
 
-    const size = Math.min((w * FILL_WIDTH * 100) / textW, h * FILL_HEIGHT);
-    clock.style.fontSize = `${Math.max(8, Math.floor(size * 2) / 2)}px`;
+    const base = Math.min((w * FILL_WIDTH * 100) / textW, h * FILL_HEIGHT);
+    const limit = Math.min((w * MAX_WIDTH * 100) / textW, h * MAX_HEIGHT);
+    const size = Math.max(8, Math.min(limit, (base * this.settings.size) / 100));
+    const px = Math.floor(size * 2) / 2;
+    clock.style.fontSize = `${px}px`;
+
+    // Centre the drawn digits, not the font's line box: how ascent/descent
+    // are read differs per platform, which can leave the digits off-centre.
+    const shift = this.inkOffset(host.ownerDocument) * px + this.settings.offsetY;
+    text.style.transform = shift ? `translateY(${shift.toFixed(2)}px)` : "";
+  }
+
+  // Distance (in em) from the centre of the digits' ink to the centre of a
+  // line-height: 1 box, as this platform lays the font out.
+  inkOffset(doc) {
+    const key = this.settings.weight;
+    this.inkCache = this.inkCache || new Map();
+    if (this.inkCache.has(key)) return this.inkCache.get(key);
+
+    const ctx = doc.createElement("canvas").getContext("2d");
+    ctx.font = `${key} 100px "OCC Inter"`;
+    const m = ctx.measureText("0123456789");
+    let off = 0;
+    if (m.fontBoundingBoxAscent !== undefined) {
+      const asc = m.fontBoundingBoxAscent;
+      const desc = m.fontBoundingBoxDescent;
+      const baseline = (100 - (asc + desc)) / 2 + asc;
+      const inkCentre = baseline - (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      off = (50 - inkCentre) / 100;
+    }
+    // Don't remember a measurement taken with a fallback font.
+    if (doc.fonts.check(`${key} 100px "OCC Inter"`)) this.inkCache.set(key, off);
+    return off;
   }
 
   refitAll() {
@@ -181,6 +217,34 @@ class ControlClockSettingTab extends PluginSettingTab {
           .setDynamicTooltip()
           .onChange(async (v) => {
             this.plugin.settings.weight = v;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Size")
+      .setDesc("Relative to the default fit, in %. Never grows past the control area.")
+      .addSlider((s) =>
+        s
+          .setLimits(50, 150, 5)
+          .setValue(this.plugin.settings.size)
+          .setDynamicTooltip()
+          .onChange(async (v) => {
+            this.plugin.settings.size = v;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("Vertical offset")
+      .setDesc("Fine-tune in pixels if the clock still looks off-centre. Negative moves it up.")
+      .addSlider((s) =>
+        s
+          .setLimits(-4, 4, 0.5)
+          .setValue(this.plugin.settings.offsetY)
+          .setDynamicTooltip()
+          .onChange(async (v) => {
+            this.plugin.settings.offsetY = v;
             await this.plugin.saveSettings();
           })
       );
