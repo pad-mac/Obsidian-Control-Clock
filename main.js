@@ -3,7 +3,7 @@
 const { Plugin, PluginSettingTab, Setting } = require("obsidian");
 
 const HOST_SELECTOR = ".titlebar-button-container.mod-right";
-const FONT = '500 100px "OCC Inter"';
+const FONT = '300 100px "OCC Inter"'; // variable font: one load covers every weight
 
 // How much of the control area the clock may take.
 const FILL_WIDTH = 0.74;
@@ -12,6 +12,7 @@ const FILL_HEIGHT = 0.6;
 const DEFAULTS = {
   showSeconds: true,
   use24h: true,
+  weight: 300,
 };
 
 class ControlClockPlugin extends Plugin {
@@ -57,14 +58,20 @@ class ControlClockPlugin extends Plugin {
     if (this.clocks.has(host)) return;
 
     const doc = host.ownerDocument;
+    const win = doc.defaultView || window;
+
     const clock = doc.createElement("div");
     clock.className = "occ-clock";
     clock.setAttribute("aria-hidden", "true");
+    clock.style.setProperty("--occ-weight", String(this.settings.weight));
     const text = clock.appendChild(doc.createElement("span"));
-    host.appendChild(clock);
-    host.classList.add("occ-host");
 
-    const win = doc.defaultView || window;
+    // Obsidian positions this container itself (absolute, top-right).
+    // Never override that; only give a static container a positioning context.
+    if (win.getComputedStyle(host).position === "static") host.classList.add("occ-host-static");
+    host.classList.add("occ-host");
+    host.appendChild(clock);
+
     const ro = new win.ResizeObserver(() => this.fit(host));
     ro.observe(host);
 
@@ -80,7 +87,7 @@ class ControlClockPlugin extends Plugin {
     if (!entry) return;
     entry.ro.disconnect();
     entry.clock.remove();
-    host.classList.remove("occ-host");
+    host.classList.remove("occ-host", "occ-host-static");
     this.clocks.delete(host);
   }
 
@@ -146,7 +153,10 @@ class ControlClockPlugin extends Plugin {
   async saveSettings() {
     await this.saveData(this.settings);
     const value = this.format(new Date());
-    for (const { text } of this.clocks.values()) text.textContent = value;
+    for (const { clock, text } of this.clocks.values()) {
+      text.textContent = value;
+      clock.style.setProperty("--occ-weight", String(this.settings.weight));
+    }
     this.refitAll();
   }
 }
@@ -160,6 +170,20 @@ class ControlClockSettingTab extends PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
+
+    new Setting(containerEl)
+      .setName("Font weight")
+      .setDesc("100 (thin) to 600 (semibold). Default 300.")
+      .addSlider((s) =>
+        s
+          .setLimits(100, 600, 50)
+          .setValue(this.plugin.settings.weight)
+          .setDynamicTooltip()
+          .onChange(async (v) => {
+            this.plugin.settings.weight = v;
+            await this.plugin.saveSettings();
+          })
+      );
 
     new Setting(containerEl)
       .setName("Show seconds")

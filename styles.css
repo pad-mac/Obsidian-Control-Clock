@@ -8,7 +8,9 @@
   font-display: block;
 }
 
-.occ-host {
+/* Obsidian anchors the container with position: absolute, which already
+   contains the clock. Only fall back to relative if it is static. */
+.occ-host.occ-host-static {
   position: relative;
 }
 
@@ -28,7 +30,7 @@
   justify-content: center;
   pointer-events: none;
   font-family: "OCC Inter", "Inter", var(--font-interface), sans-serif;
-  font-weight: 500;
+  font-weight: var(--occ-weight, 300);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
   letter-spacing: 0.02em;
